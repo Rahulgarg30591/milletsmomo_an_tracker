@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, memo, useDeferredValue } from 'react';
+import SourceSplitCard from '../components/SourceSplitCard';
 import CopyDaySummaryButton from '../components/CopyDaySummaryButton';
 import { useNavigate } from 'react-router-dom';
 
@@ -844,6 +845,13 @@ export default function AdminDashboardPage() {
                 />
               </StaggerItem>
             </StaggerContainer>
+
+            <SourceSplitCard
+              totalOrders={data.totalOrders}
+              totalRevenue={data.totalRevenue}
+              zomatoOrders={data.zomatoOrders ?? 0}
+              zomatoRevenue={data.zomatoRevenue ?? 0}
+            />
 
             {/* Minimum Sale Value vs Actual */}
             {minSaleValueData && (() => {

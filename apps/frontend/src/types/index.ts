@@ -18,12 +18,18 @@ export interface OrderItem {
   lineTotal: number;
 }
 
+export type OrderSource = 'walk_in' | 'zomato';
+export type PaymentMethod = 'cash' | 'upi' | 'split' | 'pending' | 'zomato';
+
 export interface Order {
   id: number;
   orderDate: string;
   timeLabel: string;
   orderType: 'dine' | 'pack';
-  paymentMethod: 'cash' | 'upi' | 'split' | 'pending';
+  paymentMethod: PaymentMethod;
+  /** Walk-in or Zomato; a Zomato order is packed and paid by Zomato later. */
+  source?: OrderSource;
+  zomatoRef?: string | null;
   isCompleted: boolean;
   totalAmount: number;
   cashAmount: number;
@@ -52,6 +58,9 @@ export interface AdminSummary {
   pendingAmount: number;
   cashTotal: number;
   upiTotal: number;
+  /** Walk-in is the rest of totalOrders / totalRevenue. */
+  zomatoOrders?: number;
+  zomatoRevenue?: number;
   itemBreakdown: { itemName: string; totalQuantity: number; totalRevenue: number }[];
 }
 

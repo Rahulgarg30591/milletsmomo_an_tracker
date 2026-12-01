@@ -60,7 +60,10 @@ CREATE TABLE orders (
   order_date      DATE         NOT NULL,
   time_label      VARCHAR(20)  NOT NULL,
   order_type      VARCHAR(10)  NOT NULL CHECK (order_type IN ('dine','pack')),
-  payment_method  VARCHAR(10)  NOT NULL CHECK (payment_method IN ('cash','upi','split','pending')),
+  payment_method  VARCHAR(10)  NOT NULL CHECK (payment_method IN ('cash','upi','split','pending','zomato')),
+  -- Zomato orders are paid out by Zomato later, at menu price: payment_method 'zomato', no cash or UPI.
+  source          VARCHAR(10)  NOT NULL DEFAULT 'walk_in' CHECK (source IN ('walk_in','zomato')),
+  zomato_ref      VARCHAR(20)  NULL,
   is_completed    BOOLEAN      NOT NULL DEFAULT FALSE,
   total_amount    NUMERIC(8,2) NOT NULL,
   cash_amount     NUMERIC(8,2) NOT NULL DEFAULT 0,

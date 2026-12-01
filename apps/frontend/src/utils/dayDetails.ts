@@ -16,18 +16,22 @@ export interface SalesInput {
   /** Cash staff entered at close; null when not entered yet. */
   cash: number | null;
   upi: number;
+  /** Zomato orders: paid out by Zomato later, at menu price. */
+  zomatoOrders?: number;
+  zomatoAmount?: number;
   /** Null when the minimum sale cannot be worked out for the day. */
   minimumSale: number | null;
 }
 
-/** The sales block of the day summary. Total = expenses + cash entered + UPI. */
-export function buildSalesText({ expenses, cash, upi, minimumSale }: SalesInput): string {
-  const total = expenses + (cash ?? 0) + upi;
+/** The sales block of the day summary. Total = expenses + cash entered + UPI + Zomato. */
+export function buildSalesText({ expenses, cash, upi, zomatoOrders = 0, zomatoAmount = 0, minimumSale }: SalesInput): string {
+  const total = expenses + (cash ?? 0) + upi + zomatoAmount;
   return [
     'Sales',
     `Expenses: ${rupees(expenses)}`,
     `Cash Collection: ${cash === null ? 'not entered' : rupees(cash)}`,
     `UPI Collection: ${rupees(upi)}`,
+    `Zomato: ${zomatoOrders} ${zomatoOrders === 1 ? 'order' : 'orders'} (${rupees(zomatoAmount)})`,
     `Total: ${rupees(total)}`,
     `Minimum Sale: ${minimumSale === null ? 'not available' : rupees(minimumSale)}`,
   ].join('\n');

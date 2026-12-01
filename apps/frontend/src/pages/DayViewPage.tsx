@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { ZOMATO_RED } from '../components/OrderConfigPanel';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   Box, Button, Fab, Typography, Divider, TextField,
@@ -265,6 +266,17 @@ export default function DayViewPage() {
 
   const pendingAmount = useMemo(() => data?.orders?.reduce((sum: number, o: Order) => sum + (o.paymentMethod === 'pending' ? o.totalAmount : 0), 0) || 0, [data]);
 
+  // Every order of the day, active or done, split by where it came from.
+  const sourceStats = useMemo(() => {
+    const orders: Order[] = data?.orders || [];
+    const zomato = orders.filter((o) => o.source === 'zomato');
+    return {
+      walkIn: orders.length - zomato.length,
+      zomato: zomato.length,
+      zomatoAmount: zomato.reduce((sum, o) => sum + (o.totalAmount || 0), 0),
+    };
+  }, [data]);
+
   const revenueStats = useMemo(() => {
     const completed = data?.orders?.filter((o: Order) => o.isCompleted) || [];
     const cashTotal = completed.reduce((sum: number, o: Order) => sum + (o.cashAmount || 0), 0);
@@ -471,6 +483,18 @@ export default function DayViewPage() {
               </IconButton>
             )}
           </Box>
+
+          <Typography
+            data-testid="day-source-split"
+            sx={{ fontSize: { xs: '0.7rem', md: '0.78rem' }, color: 'text.secondary', fontWeight: 600, mb: 0.75 }}
+          >
+            Walk-in: {sourceStats.walkIn} {sourceStats.walkIn === 1 ? 'order' : 'orders'}
+            {' · '}
+            <Box component="span" sx={{ color: sourceStats.zomato > 0 ? ZOMATO_RED : 'inherit' }}>
+              Zomato: {sourceStats.zomato} {sourceStats.zomato === 1 ? 'order' : 'orders'}
+              {sourceStats.zomato > 0 && !hideRevenue && ` · ₹${sourceStats.zomatoAmount}`}
+            </Box>
+          </Typography>
 
           <Collapse in={statsExpanded}>
             <Box

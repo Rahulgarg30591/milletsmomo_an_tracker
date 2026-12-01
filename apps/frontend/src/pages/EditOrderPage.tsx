@@ -93,6 +93,8 @@ function EditOrderContent() {
       loadFromOrder({
         orderType: existingOrder.orderType,
         paymentMethod: existingOrder.paymentMethod,
+        source: existingOrder.source,
+        zomatoRef: existingOrder.zomatoRef,
         cashAmount: existingOrder.cashAmount,
         upiAmount: existingOrder.upiAmount,
         comment: existingOrder.comment,
@@ -215,12 +217,16 @@ function EditOrderContent() {
       cashAmount: draft.paymentMethod === 'cash' ? totalAmount : draft.paymentMethod === 'split' ? draft.cashAmount : 0,
       upiAmount: draft.paymentMethod === 'upi' ? totalAmount : draft.paymentMethod === 'split' ? draft.upiAmount : 0,
       comment: draft.comment,
+      source: draft.source,
+      zomatoRef: draft.source === 'zomato' ? draft.zomatoRef.trim() || null : null,
       items: optimisticItems,
     };
 
     const payload: any = {
       orderType: draft.orderType,
       paymentMethod: draft.paymentMethod,
+      source: draft.source,
+      zomatoRef: draft.source === 'zomato' ? draft.zomatoRef.trim() || null : null,
       comment: draft.comment,
       items: items.map((i) => ({ menuItemId: i.menuItemId, quantity: i.quantity, isHalf: i.isHalf })),
     };

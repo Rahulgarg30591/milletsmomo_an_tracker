@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useCallback, useMemo } from 'react';
 import { getMenuItem } from '../utils/pricing';
+import type { OrderSource, PaymentMethod } from '../types';
 
 interface DraftItem {
   quantity: number;
@@ -10,10 +11,12 @@ interface DraftItem {
 interface OrderDraft {
   items: Map<number, DraftItem>;
   orderType: 'dine' | 'pack' | null;
-  paymentMethod: 'cash' | 'upi' | 'split' | 'pending' | null;
+  paymentMethod: PaymentMethod | null;
   cashAmount: number;
   upiAmount: number;
   comment: string | null;
+  source: OrderSource;
+  zomatoRef: string;
 }
 
 interface ValidationErrors {
@@ -38,12 +41,16 @@ interface OrderDraftContextType {
   setCustom: (menuItemId: number) => void;
   setOrderType: (type: 'dine' | 'pack') => void;
   setPaymentMethod: (method: 'cash' | 'upi' | 'split' | 'pending') => void;
+  setSource: (source: OrderSource) => void;
+  setZomatoRef: (ref: string) => void;
   setSplitAmounts: (cash: number, upi: number) => void;
   setComment: (comment: string | null) => void;
   clearDraft: () => void;
   loadFromOrder: (order: {
     orderType: 'dine' | 'pack';
-    paymentMethod: 'cash' | 'upi' | 'split' | 'pending';
+    paymentMethod: PaymentMethod;
+    source?: OrderSource;
+    zomatoRef?: string | null;
     cashAmount: number;
     upiAmount: number;
     comment?: string | null;
@@ -62,6 +69,8 @@ const defaultDraft: OrderDraft = {
   cashAmount: 0,
   upiAmount: 0,
   comment: null,
+  source: 'walk_in',
+  zomatoRef: '',
 };
 
 const defaultValidationErrors: ValidationErrors = { type: false, payment: false };
@@ -222,6 +231,18 @@ export function OrderDraftProvider({ children }: { children: React.ReactNode }) 
     setValidationErrors((prev) => ({ ...prev, payment: false }));
   }, []);
 
+  /** Zomato orders are always packed and paid by Zomato; walk-in asks for both again. */
+  const setSource = useCallback((source: OrderSource) => {
+    setDraft((prev) => (prev.source === source ? prev : source === 'zomato'
+      ? { ...prev, source, orderType: 'pack', paymentMethod: 'zomato', cashAmount: 0, upiAmount: 0 }
+      : { ...prev, source, orderType: null, paymentMethod: null, zomatoRef: '' }));
+    setValidationErrors(defaultValidationErrors);
+  }, []);
+
+  const setZomatoRef = useCallback((zomatoRef: string) => {
+    setDraft((prev) => ({ ...prev, zomatoRef }));
+  }, []);
+
   const setSplitAmounts = useCallback((cash: number, upi: number) => {
     setDraft((prev) => ({ ...prev, cashAmount: cash, upiAmount: upi }));
   }, []);
@@ -237,7 +258,9 @@ export function OrderDraftProvider({ children }: { children: React.ReactNode }) 
 
   const loadFromOrder = useCallback((order: {
     orderType: 'dine' | 'pack';
-    paymentMethod: 'cash' | 'upi' | 'split' | 'pending';
+    paymentMethod: PaymentMethod;
+    source?: OrderSource;
+    zomatoRef?: string | null;
     cashAmount: number;
     upiAmount: number;
     comment?: string | null;
@@ -266,6 +289,8 @@ export function OrderDraftProvider({ children }: { children: React.ReactNode }) 
       cashAmount: order.cashAmount,
       upiAmount: order.upiAmount,
       comment: order.comment ?? null,
+      source: order.source ?? 'walk_in',
+      zomatoRef: order.zomatoRef ?? '',
     });
     setValidationErrors(defaultValidationErrors);
   }, []);
@@ -303,6 +328,8 @@ export function OrderDraftProvider({ children }: { children: React.ReactNode }) 
     setCustom,
     setOrderType,
     setPaymentMethod,
+    setSource,
+    setZomatoRef,
     setSplitAmounts,
     setComment,
     clearDraft,
@@ -326,6 +353,8 @@ export function OrderDraftProvider({ children }: { children: React.ReactNode }) 
     setCustom,
     setOrderType,
     setPaymentMethod,
+    setSource,
+    setZomatoRef,
     setSplitAmounts,
     setComment,
     clearDraft,

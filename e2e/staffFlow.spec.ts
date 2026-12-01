@@ -88,7 +88,7 @@ test.describe('staff takeaways', () => {
 
     await signIn(page, 'staff');
     await page.goto(`/day/${today()}`);
-    await expect(page.getByText('0 orders')).toBeVisible();
+    await expect(page.getByText('0 orders', { exact: true })).toBeVisible();
 
     await page.goto(`/day/${today()}/closing`);
     // 24 - 6 taken = 18 expected in stock.
