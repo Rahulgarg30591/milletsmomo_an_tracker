@@ -7,7 +7,7 @@ import { formatDate } from './dateUtils.js';
  * column named here, and a SELECT that omits one silently yields undefined.
  */
 export const ORDER_WITH_ITEMS_COLUMNS = `o.id, o.order_date, o.time_label, o.order_type, o.payment_method, o.is_completed,
-            o.total_amount, o.cash_amount, o.upi_amount, o.comment,
+            o.total_amount, o.cash_amount, o.upi_amount, o.comment, o.source, o.zomato_ref,
             i.menu_item_id, i.item_name, i.quantity, i.is_half, i.unit_price, i.line_total`;
 
 /**
@@ -32,6 +32,8 @@ export function groupOrderRows(rows: any[]): any[] {
         cashAmount: row.cash_amount,
         upiAmount: row.upi_amount,
         comment: row.comment ?? null,
+        source: row.source ?? 'walk_in',
+        zomatoRef: row.zomato_ref ?? null,
         items: [],
       };
       orderMap.set(row.id, order);

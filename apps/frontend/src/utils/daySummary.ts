@@ -46,6 +46,8 @@ export async function fetchDaySummary(qc: QueryClient, date: string): Promise<st
       expenses: expensesText.total,
       cash: cash.amount,
       upi: summary.upiTotal,
+      zomatoOrders: summary.zomatoOrders ?? 0,
+      zomatoAmount: summary.zomatoRevenue ?? 0,
       minimumSale: minimumSale ? minimumSale.totalMinimumSaleValue : null,
     }),
   ].join('\n\n');

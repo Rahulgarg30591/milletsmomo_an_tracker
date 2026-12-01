@@ -1,5 +1,6 @@
 import { Box, Button, Typography, useTheme } from '@mui/material';
-import { Check, Utensils, Package, Banknote, Smartphone, Clock, CircleCheck, Split, Pencil } from 'lucide-react';
+import { Check, Utensils, Package, Banknote, Smartphone, Clock, CircleCheck, Split, Pencil, Bike } from 'lucide-react';
+import { ZOMATO_RED } from './OrderConfigPanel';
 import { memo } from 'react';
 import type { Order } from '../types';
 import { statusColors, darkStatusColors, vibrate, haptics } from '../theme/tokens';
@@ -22,6 +23,7 @@ const paymentIcons = {
   upi: <Smartphone size={10} />,
   split: <Split size={10} />,
   pending: <Clock size={10} />,
+  zomato: <Bike size={10} />,
 };
 
 function OrderCardBase({ order, onComplete, onEdit }: OrderCardProps) {
@@ -33,6 +35,7 @@ function OrderCardBase({ order, onComplete, onEdit }: OrderCardProps) {
     if (order.paymentMethod === 'pending') return colors.pending;
     if (order.paymentMethod === 'cash') return colors.cash;
     if (order.paymentMethod === 'upi') return colors.upi;
+    if (order.paymentMethod === 'zomato') return { bg: isDark ? 'rgba(226,55,68,0.2)' : '#FDE8EA', fg: isDark ? '#FF8A93' : ZOMATO_RED };
     return colors.split || colors.cash;
   };
   const paymentConfig = getPaymentConfig();
@@ -41,6 +44,7 @@ function OrderCardBase({ order, onComplete, onEdit }: OrderCardProps) {
   return (
     <Box
       data-order-id={order.id}
+      data-source={order.source ?? 'walk_in'}
       sx={{
         mb: 1,
         p: { xs: 1.25, md: 1.5 },
@@ -48,7 +52,7 @@ function OrderCardBase({ order, onComplete, onEdit }: OrderCardProps) {
         backgroundColor: 'background.paper',
         boxShadow: (theme) => theme.shadows[1],
         borderLeft: 2,
-        borderLeftColor: isCompleted ? 'grey.400' : 'primary.main',
+        borderLeftColor: isCompleted ? 'grey.400' : order.source === 'zomato' ? ZOMATO_RED : 'primary.main',
         opacity: isCompleted ? 0.75 : 1,
         '&:hover': {
           boxShadow: (theme) => theme.shadows[2],
@@ -96,7 +100,7 @@ function OrderCardBase({ order, onComplete, onEdit }: OrderCardProps) {
               }}
             >
               {paymentIcons[order.paymentMethod]}
-              {order.paymentMethod === 'split' ? 'Split' : order.paymentMethod}
+              {order.paymentMethod === 'split' ? 'Split' : order.paymentMethod === 'zomato' ? `Zomato${order.zomatoRef ? ` #${order.zomatoRef}` : ''}` : order.paymentMethod}
             </Box>
             {order.paymentMethod === 'split' && (
               <Box sx={{ display: 'flex', gap: 0.5 }}>

@@ -60,6 +60,21 @@ export async function getOrders(date: string) {
   return { date, orders: groupOrderRows(rows) };
 }
 
+/**
+ * A Zomato order is always packed and paid by Zomato later at menu price, so
+ * it carries payment 'zomato' and no cash or UPI. A walk-in order has no
+ * Zomato reference.
+ */
+function normalizeSource<T extends { source?: string; zomatoRef?: string | null; orderType: string; paymentMethod: string }>(data: T) {
+  const isZomato = data.source === 'zomato';
+  return {
+    source: isZomato ? 'zomato' : 'walk_in',
+    zomatoRef: isZomato ? (data.zomatoRef?.trim() || null) : null,
+    orderType: isZomato ? 'pack' : data.orderType,
+    paymentMethod: isZomato ? 'zomato' : data.paymentMethod,
+  };
+}
+
 /** How many orders a day has; the first one triggers an admin notification. */
 export async function countOrders(date: string): Promise<number> {
   const rows = await query<{ n: number }>('SELECT COUNT(*) AS n FROM orders WHERE order_date = $1', [date]);
@@ -72,12 +87,17 @@ export async function createOrder(
     orderDate: string;
     orderType: string;
     paymentMethod: string;
+    source?: string;
+    zomatoRef?: string | null;
     cashAmount?: number;
     upiAmount?: number;
     comment?: string | null;
     items: { menuItemId: number; quantity: number; isHalf: boolean }[];
   },
 ) {
+  const normalized = normalizeSource(data);
+  data = { ...data, ...normalized };
+  const { source, zomatoRef } = normalized;
   const id = Date.now();
   const timeLabel = formatTimeLabel(new Date());
   const totalAmount = computeOrderTotal(data.items);
@@ -96,8 +116,8 @@ export async function createOrder(
 
   await withTransaction(async (client) => {
     await client.query(
-      `INSERT INTO orders (id, order_date, time_label, order_type, payment_method, is_completed, total_amount, cash_amount, upi_amount, created_by, comment)
-       VALUES ($1, $2, $3, $4, $5, FALSE, $6, $7, $8, $9, $10)`,
+      `INSERT INTO orders (id, order_date, time_label, order_type, payment_method, is_completed, total_amount, cash_amount, upi_amount, created_by, comment, source, zomato_ref)
+       VALUES ($1, $2, $3, $4, $5, FALSE, $6, $7, $8, $9, $10, $11, $12)`,
       [
         id,
         data.orderDate,
@@ -109,6 +129,8 @@ export async function createOrder(
         upiAmount,
         userId,
         data.comment ?? null,
+        source,
+        zomatoRef,
       ],
     );
 
@@ -121,8 +143,12 @@ export async function createOrder(
     timeLabel,
     orderType: data.orderType,
     paymentMethod: data.paymentMethod,
+    source,
+    zomatoRef,
     isCompleted: false,
     totalAmount,
+    cashAmount,
+    upiAmount,
     comment: data.comment ?? null,
     items: data.items.map((item) => {
       const menuItem = findMenuItem(item.menuItemId);
@@ -232,12 +258,17 @@ export async function updateOrder(
   data: {
     orderType: string;
     paymentMethod: string;
+    source?: string;
+    zomatoRef?: string | null;
     cashAmount?: number;
     upiAmount?: number;
     comment?: string | null;
     items: { menuItemId: number; quantity: number; isHalf: boolean }[];
   },
 ) {
+  const normalized = normalizeSource(data);
+  data = { ...data, ...normalized };
+  const { source, zomatoRef } = normalized;
   const check = await query<any>(
     'SELECT id, order_date, is_completed FROM orders WHERE id = $1',
     [id],
@@ -266,8 +297,9 @@ export async function updateOrder(
 
   await withTransaction(async (client) => {
     await client.query(
-      `UPDATE orders SET order_type = $2, payment_method = $3, total_amount = $4, cash_amount = $5, upi_amount = $6, comment = $7 WHERE id = $1`,
-      [id, data.orderType, data.paymentMethod, totalAmount, cashAmount, upiAmount, data.comment ?? null],
+      `UPDATE orders SET order_type = $2, payment_method = $3, total_amount = $4, cash_amount = $5, upi_amount = $6, comment = $7,
+         source = $8, zomato_ref = $9 WHERE id = $1`,
+      [id, data.orderType, data.paymentMethod, totalAmount, cashAmount, upiAmount, data.comment ?? null, source, zomatoRef],
     );
 
     await client.query('DELETE FROM order_items WHERE order_id = $1', [id]);
@@ -280,6 +312,8 @@ export async function updateOrder(
     orderDate,
     orderType: data.orderType,
     paymentMethod: data.paymentMethod,
+    source,
+    zomatoRef,
     isCompleted: false,
     totalAmount,
     comment: data.comment ?? null,

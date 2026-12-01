@@ -54,6 +54,11 @@ export async function exportDashboardToExcel(data: ExportData) {
     ['Cash', `₹${data.cashTotal}`],
     ['UPI', `₹${data.upiTotal}`],
     ['Pending', `₹${data.pendingAmount}`],
+    ['Zomato (paid later)', `₹${data.orders.filter((o) => o.source === 'zomato').reduce((s, o) => s + o.totalAmount, 0)}`],
+    ['', ''],
+    ['Orders by Source', ''],
+    ['Walk-in', data.orders.filter((o) => o.source !== 'zomato').length],
+    ['Zomato', data.orders.filter((o) => o.source === 'zomato').length],
     ['', ''],
     ['Supply Orders', ''],
     ['Total Supply Orders', data.supplyOrders.length],
@@ -67,10 +72,12 @@ export async function exportDashboardToExcel(data: ExportData) {
   XLSX.utils.book_append_sheet(wb, wsSummary, 'Summary');
 
   // 2. Orders Sheet
-  const ordersHeaders = ['Time', 'Date', 'Type', 'Payment', 'Cash', 'UPI', 'Total', 'Status', 'Items', 'Item Count'];
+  const ordersHeaders = ['Time', 'Date', 'Source', 'Zomato ID', 'Type', 'Payment', 'Cash', 'UPI', 'Total', 'Status', 'Items', 'Item Count'];
   const ordersRows = data.orders.map((o) => [
     o.timeLabel,
     o.orderDate,
+    o.source === 'zomato' ? 'Zomato' : 'Walk-in',
+    o.zomatoRef ?? '',
     o.orderType === 'dine' ? 'Dine In' : 'Pack',
     o.paymentMethod,
     o.cashAmount,
@@ -82,7 +89,7 @@ export async function exportDashboardToExcel(data: ExportData) {
   ]);
   const wsOrders = XLSX.utils.aoa_to_sheet([ordersHeaders, ...ordersRows]);
   wsOrders['!cols'] = [
-    { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 10 },
+    { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 12 }, { wch: 10 }, { wch: 10 },
     { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 12 },
     { wch: 60 }, { wch: 12 },
   ];

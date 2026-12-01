@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useImperativeHandle, forwardRef } from 'react';
 import { Box, Button, Typography, TextField, useTheme } from '@mui/material';
 import { keyframes } from '@emotion/react';
-import { Utensils, Package, Banknote, Smartphone, Clock, Split } from 'lucide-react';
+import { Utensils, Package, Banknote, Smartphone, Clock, Split, Store, Bike } from 'lucide-react';
 import { useOrderDraft } from '../context/OrderDraftContext';
 import { calculateOrderTotal } from '../utils/pricing';
 import { trackSelection } from '../utils/tracking';
@@ -25,6 +25,14 @@ const typeConfig = [
   { key: 'pack' as const, label: 'Pack', icon: <Package size={12} /> },
 ];
 
+const sourceConfig = [
+  { key: 'walk_in' as const, label: 'Walk-in', icon: <Store size={12} /> },
+  { key: 'zomato' as const, label: 'Zomato', icon: <Bike size={12} /> },
+];
+
+/** Zomato's brand red, so a Zomato order is unmistakable. */
+export const ZOMATO_RED = '#E23744';
+
 const paymentConfig = [
   { key: 'cash' as const, label: 'Cash', icon: <Banknote size={12} /> },
   { key: 'upi' as const, label: 'UPI', icon: <Smartphone size={12} /> },
@@ -37,7 +45,8 @@ export interface OrderConfigPanelHandle {
 }
 
 const OrderConfigPanelInner = forwardRef<OrderConfigPanelHandle>(function OrderConfigPanelInner(_props, ref) {
-  const { draft, setOrderType, setPaymentMethod, setSplitAmounts, setComment, validationErrors } = useOrderDraft();
+  const { draft, setOrderType, setPaymentMethod, setSplitAmounts, setComment, setSource, setZomatoRef, validationErrors } = useOrderDraft();
+  const isZomato = draft.source === 'zomato';
   const theme = useTheme();
   const isDark = theme.palette.mode === 'dark';
 
@@ -106,8 +115,77 @@ const OrderConfigPanelInner = forwardRef<OrderConfigPanelHandle>(function OrderC
   const inactiveBorder = isDark ? '#3D3D44' : '#E5E7EB';
   const inactiveColor = isDark ? '#9CA3AF' : '#6B7280';
 
+  const captionSx = {
+    fontWeight: 700,
+    color: 'text.secondary',
+    mb: { xs: 0.375, md: 0.5 },
+    display: 'flex',
+    alignItems: 'center',
+    gap: 0.5,
+    textTransform: 'uppercase',
+    letterSpacing: '0.05em',
+    fontSize: { xs: '0.6rem', md: '0.7rem' },
+  } as const;
+
   return (
     <Box>
+      <Box sx={{ mb: { xs: 1, md: 1.5 } }}>
+        <Typography variant="caption" sx={captionSx}>Order from</Typography>
+        <Box sx={{ display: 'flex', gap: { xs: 0.5, md: 0.75 } }}>
+          {sourceConfig.map((src) => {
+            const isActive = draft.source === src.key;
+            const bg = src.key === 'zomato' ? ZOMATO_RED : activeBg;
+            return (
+              <Button
+                key={src.key}
+                fullWidth
+                size="small"
+                aria-pressed={isActive}
+                onClick={() => {
+                  vibrate(haptics.light);
+                  trackSelection('new_order', 'order_source', src.label, { source: src.key });
+                  setSource(src.key);
+                }}
+                startIcon={src.icon}
+                sx={{
+                  flex: 1,
+                  borderRadius: { xs: 0.75, md: 1 },
+                  py: { xs: 0.5, md: 0.75 },
+                  fontWeight: isActive ? 800 : 600,
+                  fontSize: { xs: '0.75rem', md: '0.85rem' },
+                  textTransform: 'none',
+                  backgroundColor: isActive ? bg : inactiveBg,
+                  color: isActive ? activeColor : inactiveColor,
+                  border: { xs: 1, md: 1.5 },
+                  borderColor: isActive ? bg : inactiveBorder,
+                  '&:hover': { backgroundColor: isActive ? bg : (isDark ? '#333338' : '#F0F1F3') },
+                  minHeight: 0,
+                  lineHeight: 1.2,
+                }}
+              >
+                {src.label}
+              </Button>
+            );
+          })}
+        </Box>
+        {isZomato && (
+          <Box sx={{ mt: 1 }}>
+            <Typography sx={{ fontSize: '0.7rem', color: 'text.secondary', mb: 0.75 }}>
+              Packed, and paid by Zomato later — no cash or UPI to collect.
+            </Typography>
+            <TextField
+              size="small"
+              fullWidth
+              label="Zomato order ID (optional)"
+              value={draft.zomatoRef}
+              onChange={(e) => setZomatoRef(e.target.value.slice(0, 20))}
+              inputProps={{ maxLength: 20 }}
+            />
+          </Box>
+        )}
+      </Box>
+
+      {!isZomato && (<>
       <Box
         ref={typeRef}
         sx={{
@@ -352,6 +430,7 @@ const OrderConfigPanelInner = forwardRef<OrderConfigPanelHandle>(function OrderC
           </Box>
         )}
       </Box>
+      </>)}
 
       <Box sx={{ mt: { xs: 1, md: 1.5 } }}>
         <Typography

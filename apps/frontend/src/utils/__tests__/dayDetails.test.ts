@@ -8,8 +8,14 @@ describe('day summary blocks', () => {
 
   it('adds expenses, cash entered and UPI into the sales total', () => {
     expect(buildSalesText({ expenses: 350, cash: 4200, upi: 5894, minimumSale: 10160.84 })).toBe(
-      'Sales\nExpenses: ₹350\nCash Collection: ₹4,200\nUPI Collection: ₹5,894\nTotal: ₹10,444\nMinimum Sale: ₹10,160.84',
+      'Sales\nExpenses: ₹350\nCash Collection: ₹4,200\nUPI Collection: ₹5,894\nZomato: 0 orders (₹0)\nTotal: ₹10,444\nMinimum Sale: ₹10,160.84',
     );
+  });
+
+  it('counts Zomato sales in the total', () => {
+    const text = buildSalesText({ expenses: 100, cash: 500, upi: 400, zomatoOrders: 2, zomatoAmount: 356, minimumSale: null });
+    expect(text).toContain('Zomato: 2 orders (₹356)');
+    expect(text).toContain('Total: ₹1,356');
   });
 
   it('says when cash or minimum sale is missing', () => {

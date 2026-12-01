@@ -37,8 +37,8 @@ export async function createOrder(
     const result = await ordersService.createOrder(userId, data);
 
     const totalItems = data.items.reduce((sum, i) => sum + i.quantity, 0);
-    let paymentDetails: string = data.paymentMethod;
-    if (data.paymentMethod === 'split') {
+    let paymentDetails: string = result.paymentMethod;
+    if (result.paymentMethod === 'split') {
       paymentDetails = `split (₹${data.cashAmount} cash + ₹${data.upiAmount} upi)`;
     }
     const details = `Order #${result.id} created: ${totalItems} items, ₹${result.totalAmount.toFixed(2)}, ${paymentDetails}`;
@@ -47,10 +47,11 @@ export async function createOrder(
         orderId: result.id,
         itemCount: totalItems,
         totalAmount: Number(result.totalAmount),
-        paymentMethod: data.paymentMethod,
+        paymentMethod: result.paymentMethod,
         cashAmount: data.cashAmount,
         upiAmount: data.upiAmount,
-        orderType: data.orderType,
+        orderType: result.orderType,
+        source: result.source,
       });
     } catch {
       // Log failure should not block order creation
@@ -65,7 +66,9 @@ export async function createOrder(
       if (notes.length > 0) {
         await notifyAdmins({
           title: notes.join(' · '),
-          body: `Order #${result.id}: ₹${total} (${data.orderType === 'dine' ? 'Dine' : 'Pack'}, ${data.paymentMethod})`,
+          body: result.source === 'zomato'
+            ? `Zomato order #${result.id}: ₹${total}`
+            : `Order #${result.id}: ₹${total} (${data.orderType === 'dine' ? 'Dine' : 'Pack'}, ${data.paymentMethod})`,
           url: '/admin',
           tag: `order-${result.id}`,
         });
@@ -174,8 +177,8 @@ export async function updateOrder(
     const result = await ordersService.updateOrder(id, data);
 
     const totalItems = data.items.reduce((sum, i) => sum + i.quantity, 0);
-    let paymentDetails: string = data.paymentMethod;
-    if (data.paymentMethod === 'split') {
+    let paymentDetails: string = result.paymentMethod;
+    if (result.paymentMethod === 'split') {
       paymentDetails = `split (₹${data.cashAmount} cash + ₹${data.upiAmount} upi)`;
     }
     const details = `Order #${id} updated: ${totalItems} items, ₹${result.totalAmount.toFixed(2)}, ${paymentDetails}`;
@@ -184,10 +187,11 @@ export async function updateOrder(
         orderId: id,
         itemCount: totalItems,
         totalAmount: Number(result.totalAmount),
-        paymentMethod: data.paymentMethod,
+        paymentMethod: result.paymentMethod,
         cashAmount: data.cashAmount,
         upiAmount: data.upiAmount,
-        orderType: data.orderType,
+        orderType: result.orderType,
+        source: result.source,
       });
     } catch {
       // Log failure should not block order update

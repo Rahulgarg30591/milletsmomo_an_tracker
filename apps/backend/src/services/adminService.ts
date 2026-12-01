@@ -15,13 +15,17 @@ export async function getSummary(date: string, endDate?: string) {
     pendingamount: number;
     cashtotal: number;
     upitotal: number;
+    zomatoorders: number;
+    zomatorevenue: number;
   }>(
     `SELECT
       COUNT(*) AS totalOrders,
       COALESCE(SUM(total_amount), 0) AS totalRevenue,
       COALESCE(SUM(CASE WHEN payment_method = 'pending' THEN total_amount ELSE 0 END), 0) AS pendingAmount,
       COALESCE(SUM(cash_amount), 0) AS cashTotal,
-      COALESCE(SUM(upi_amount), 0) AS upiTotal
+      COALESCE(SUM(upi_amount), 0) AS upiTotal,
+      COUNT(*) FILTER (WHERE source = 'zomato') AS zomatoOrders,
+      COALESCE(SUM(total_amount) FILTER (WHERE source = 'zomato'), 0) AS zomatoRevenue
      FROM orders WHERE order_date ${dateFilter}`,
     params,
   );
@@ -51,6 +55,9 @@ export async function getSummary(date: string, endDate?: string) {
     pendingAmount: stats.pendingamount,
     cashTotal: stats.cashtotal,
     upiTotal: stats.upitotal,
+    // Walk-in is everything else, so callers derive it from the totals.
+    zomatoOrders: Number(stats.zomatoorders),
+    zomatoRevenue: Number(stats.zomatorevenue),
     itemBreakdown: breakdownRows.map((row) => ({
       itemName: row.item_name,
       totalQuantity: row.totalquantity,
