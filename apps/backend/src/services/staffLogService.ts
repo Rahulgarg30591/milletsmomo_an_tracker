@@ -15,7 +15,9 @@ export type StaffOperationType =
   | 'staff_leave'
   | 'staff_takeaway'
   | 'closing_cash'
-  | 'login';
+  | 'login'
+  | 'porter_charge'
+  | 'supplier_payment';
 
 export interface StaffOperationLog {
   id: number;

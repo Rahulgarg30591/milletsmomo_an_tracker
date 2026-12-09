@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { Box, Button, Typography, TextField, Paper, Chip, Table, TableBody, TableCell, TableHead, TableRow, TableContainer, IconButton, ToggleButton, ToggleButtonGroup, useTheme, Tooltip as MuiTooltip, Fade, Dialog, DialogTitle, DialogContent, DialogActions, Accordion, AccordionSummary, AccordionDetails, Divider } from '@mui/material';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
-import { ArrowUpDown, ArrowLeft, Download, TrendingUp, Package, Truck, List, Maximize2, X, Calculator, AlertTriangle, Wallet, ChevronDown, Flame, CalendarX2, UserRound } from 'lucide-react';
+import { ArrowUpDown, ArrowLeft, Download, TrendingUp, Package, Truck, List, Maximize2, X, Calculator, AlertTriangle, Wallet, ChevronDown, Flame, CalendarX2, UserRound, HandCoins } from 'lucide-react';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend } from 'recharts';
 import { getAdminSummary, getAdminOrders, getMinimumSaleValue } from '../api/adminApi';
 import { useTakeawayItems } from '../hooks/useTakeawayItems';
@@ -707,6 +707,15 @@ export default function AdminDashboardPage() {
               sx={{ textTransform: 'none', fontWeight: 600, borderRadius: 2 }}
             >
               Cylinders
+            </Button>
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<HandCoins size={16} />}
+              onClick={() => navigate('/admin/supplier-payments')}
+              sx={{ textTransform: 'none', fontWeight: 600, borderRadius: 2 }}
+            >
+              Supplier Payments
             </Button>
             <Button
               size="small"

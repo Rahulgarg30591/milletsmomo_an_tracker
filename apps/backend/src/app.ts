@@ -15,6 +15,7 @@ import expenseRoutes from './routes/expenseRoutes.js';
 import cylinderRoutes from './routes/cylinderRoutes.js';
 import staffRoutes from './routes/staffRoutes.js';
 import pushRoutes from './routes/pushRoutes.js';
+import supplierPaymentRoutes from './routes/supplierPaymentRoutes.js';
 import { globalLimiter } from './middleware/rateLimiter.js';
 
 const app = express();
@@ -62,6 +63,10 @@ app.use(cors({
   credentials: true,
 }));
 
+// Payment receipts arrive as base64 inside JSON (up to 2 MB decoded). Parsed
+// here first so the 50kb limit below skips these requests; everything else
+// keeps the small limit.
+app.use('/api/admin/supplier-payments', express.json({ limit: '3mb' }));
 app.use(express.json({ limit: '50kb' }));
 
 app.use(morgan(':method :url :status :res[content-length] - :response-time ms', {
@@ -87,6 +92,7 @@ app.use('/api/supply', supplyRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/client-logs', clientLogRoutes);
 app.use('/api/admin', paymentSettlementRoutes);
+app.use('/api/admin', supplierPaymentRoutes);
 app.use('/api/expenses', expenseRoutes);
 app.use('/api/cylinders', cylinderRoutes);
 app.use('/api/staff', staffRoutes);

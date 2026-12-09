@@ -406,6 +406,43 @@ Admin only. Each add, edit and delete writes a `staff_leave` staff log.
 
 ---
 
+## Supplier Payments
+
+What the shop owes Millets Momo, per day: **payable = supply cost − porter − wastage**.
+
+- Supply cost: packets received (from verification), else packets ordered, at that day's packet price.
+- Porter: paid by the shop, reimbursed by Millets Momo, so deducted.
+- Wastage: wasted pieces × (packet price ÷ pieces per packet; 24 for momos).
+- Days before **1 Dec 2026** are never listed: everything up to 30 Nov 2026 was paid outside the app.
+- Paying a day freezes its figures in `supplier_payment_days`; a day can be paid only once.
+
+### GET / PUT `/api/supply/porter` (staff, admin)
+
+`GET ?date=YYYY-MM-DD` returns `{ orderDate, amount, recordedByName, recordedAt }` (`amount` null when none).
+`PUT { orderDate, amount }` records it; `amount: 0` clears it. Range ₹0–₹5,000. Staff saves push an admin alert.
+
+### GET `/api/admin/supplier-payments/days?from=&to=` (admin)
+
+Days in the range (at most 120) with `supplyCost`, `porter`, `wastage`, `payable`, item lines, `payment` (or null) and `changedSincePaid`, plus `totals` (`pendingAmount`, `paidAmount`, day counts) and `lastPaidDate`.
+
+### POST `/api/admin/supplier-payments` (admin)
+
+`{ dates: string[], paidOn, note?, receipt? }` marks whole days paid. The amount is the sum of the days' payable figures.
+`receipt` is `{ fileName, mimeType, dataBase64 }`: JPG, PNG, WebP or PDF, at most 2 MB, checked by its bytes.
+400 for a day with nothing to pay or before 1 Dec 2026; 409 for a day already paid.
+
+### GET `/api/admin/supplier-payments` (admin)
+
+Recent payments: `id, paidOn, amount, note, fromDate, toDate, dayCount, hasReceipt, receiptFileName, createdByName, createdAt`.
+
+### DELETE `/api/admin/supplier-payments/:id` (admin)
+
+Undoes a payment: its days return to pending and its receipt is deleted.
+
+### GET / PUT `/api/admin/supplier-payments/:id/receipt` (admin)
+
+`GET` returns the receipt as `{ fileName, mimeType, dataBase64 }`; `PUT` attaches or replaces it.
+
 ## Health
 
 ### GET `/api/health`

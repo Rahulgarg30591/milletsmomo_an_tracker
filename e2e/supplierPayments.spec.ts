@@ -1,0 +1,82 @@
+import { test, expect, APIRequestContext } from '@playwright/test';
+import { signIn, resetData, today, PINS } from './helpers';
+
+const VEG_PACKET = 1; // ₹138 a packet of 24
+
+async function auth(request: APIRequestContext, role: 'staff' | 'admin') {
+  const login = await request.post('/api/auth/login', { data: { role, pin: PINS[role] } });
+  return { 'x-auth-token': (await login.json()).token };
+}
+
+test.describe('Supplier payments', () => {
+  test.beforeEach(async () => {
+    await resetData();
+  });
+
+  test('staff record porter; admin sees supply less porter and wastage, marks the day paid, and gets a PDF', async ({ page, request }) => {
+    // 10 Veg packets = ₹1,380; 24 wasted pieces = one packet = ₹138.
+    const admin = await auth(request, 'admin');
+    expect((await request.post('/api/admin/supply/order', {
+      headers: admin,
+      data: { orderDate: today(), items: [{ supplyItemId: VEG_PACKET, quantity: 10 }] },
+    })).status()).toBe(201);
+    expect((await request.post('/api/supply/closing-stock', {
+      headers: admin,
+      data: { orderDate: today(), items: [{ supplyItemId: VEG_PACKET, packetsLeft: 0, piecesLeft: 0, wastagePieces: 24, hasConflict: false, conflictReason: null }] },
+    })).status()).toBe(201);
+
+    // Staff enter the porter on the verification page.
+    await signIn(page, 'staff');
+    await page.goto(`/day/${today()}/verify`);
+    await page.getByTestId('porter-input').fill('200');
+    await page.getByRole('button', { name: 'Save Porter' }).click();
+    await expect(page.getByTestId('porter-saved')).toHaveText('Saved ₹200');
+
+    // Admin: ₹1,380 − ₹200 − ₹138 = ₹1,042 pending.
+    await signIn(page, 'admin');
+    await page.goto('/admin/supplier-payments');
+    const row = page.locator(`[data-testid="supplier-day-row"][data-date="${today()}"]`);
+    await expect(row).toHaveAttribute('data-paid', 'false');
+    await expect(row.getByTestId('supplier-day-payable')).toHaveText('₹1,042');
+    await expect(page.getByTestId('supplier-pending-total')).toHaveText('₹1,042');
+
+    // The day's detail breaks the figure down.
+    await row.getByRole('button', { name: 'Details' }).click();
+    await expect(row).toContainText('10 × ₹138');
+    await expect(row).toContainText('24 pcs × ₹5.75');
+    await expect(row).toContainText('−₹200');
+
+    // PDF of what is shown.
+    const download = page.waitForEvent('download');
+    await page.getByTestId('supplier-pdf').click();
+    expect((await download).suggestedFilename()).toBe(`supplier-statement_${today()}_to_${today()}.pdf`);
+
+    // Mark paid.
+    await row.getByRole('checkbox').check();
+    await expect(page.getByTestId('supplier-selected-total')).toHaveText('₹1,042');
+    await page.getByTestId('supplier-mark-paid').click();
+    await expect(page.getByTestId('pay-dialog-total')).toHaveText('₹1,042');
+    await page.getByLabel('Note (optional)').fill('UPI 4321');
+    await page.getByTestId('pay-confirm').click();
+
+    await expect(row).toHaveAttribute('data-paid', 'true');
+    await expect(page.getByTestId('supplier-pending-total')).toHaveText('₹0');
+    await expect(page.getByTestId('supplier-paid-total')).toHaveText('₹1,042');
+    const payment = page.getByTestId('supplier-payment-row');
+    await expect(payment).toContainText('₹1,042');
+    await expect(payment).toContainText('UPI 4321');
+
+    // Undo puts the day back to pending.
+    await payment.getByRole('button', { name: 'Undo' }).click();
+    await page.getByRole('button', { name: 'Undo payment' }).click();
+    await expect(row).toHaveAttribute('data-paid', 'false');
+    await expect(page.getByTestId('supplier-payment-row')).toHaveCount(0);
+  });
+
+  test('staff cannot open the supplier payments page', async ({ page }) => {
+    await signIn(page, 'staff');
+    await page.goto('/admin/supplier-payments');
+    await expect(page.getByText('Access Denied')).toBeVisible();
+    await expect(page.getByTestId('supplier-pending-total')).toHaveCount(0);
+  });
+});
