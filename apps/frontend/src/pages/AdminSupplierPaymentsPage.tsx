@@ -152,10 +152,15 @@ export default function AdminSupplierPaymentsPage() {
     }
   };
 
-  const closeReceipt = () => {
-    if (receiptView) URL.revokeObjectURL(receiptView.url);
-    setReceiptView(null);
-  };
+  // Free each receipt's object URL when it is replaced, closed, or the page unmounts.
+  useEffect(() => {
+    const url = receiptView?.url;
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [receiptView]);
+
+  const closeReceipt = () => setReceiptView(null);
 
   /** PDF of the ticked days, or of every day shown when none are ticked. */
   const downloadPdf = async () => {

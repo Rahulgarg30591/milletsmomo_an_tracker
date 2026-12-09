@@ -63,11 +63,13 @@ app.use(cors({
   credentials: true,
 }));
 
-// Payment receipts arrive as base64 inside JSON (up to 2 MB decoded). Parsed
-// here first so the 50kb limit below skips these requests; everything else
-// keeps the small limit.
-app.use('/api/admin/supplier-payments', express.json({ limit: '3mb' }));
-app.use(express.json({ limit: '50kb' }));
+// Payment receipts arrive as base64 inside JSON (up to 2 MB decoded). Those
+// routes parse their own bodies after the admin check (supplierPaymentRoutes),
+// so the small limit skips them; everything else keeps 50kb.
+const smallJson = express.json({ limit: '50kb' });
+app.use((req, res, next) =>
+  req.path.startsWith('/api/admin/supplier-payments') ? next() : smallJson(req, res, next),
+);
 
 app.use(morgan(':method :url :status :res[content-length] - :response-time ms', {
   skip: (_req, _res) => false,
