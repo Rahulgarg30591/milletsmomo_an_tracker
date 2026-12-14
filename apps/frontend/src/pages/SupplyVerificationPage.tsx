@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef } from 'react';
-import PorterCard from '../components/PorterCard';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   Box, Button, Typography, Paper, useTheme, IconButton,
@@ -263,12 +262,6 @@ export default function SupplyVerificationPage() {
         >
           {verifyMutation.isPending ? 'Submitting...' : 'Submit Verification'}
         </Button>
-
-        <PorterCard
-          date={targetDate}
-          onSaved={(message) => setToast({ message, type: 'success' })}
-          onError={(message) => setToast({ message, type: 'error' })}
-        />
       </Box>
 
       {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}

@@ -11,6 +11,7 @@ function day(orderDate: string, supplyCost: number, porter: number, wastage: num
     payable: supplyCost - porter - wastage,
     supplyLines: [],
     wastageLines: [],
+    porterLines: [],
     payment: paid === undefined ? null : { paymentId: 1, paidOn: '2026-12-10', paid: { supplyCost, porter, wastage, payable: paid } },
     changedSincePaid: false,
   };

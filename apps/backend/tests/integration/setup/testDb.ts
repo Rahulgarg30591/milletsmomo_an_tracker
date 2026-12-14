@@ -42,7 +42,6 @@ export const TRANSACTIONAL_TABLES = [
   'supplier_payment_days',
   'supplier_payments',
   'supplier_payment_receipts',
-  'supply_porter_charges',
   'client_activity_logs',
   'push_subscriptions',
   'daily_closing_cash',

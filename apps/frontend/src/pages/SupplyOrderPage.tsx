@@ -1,5 +1,4 @@
 import { useState, useEffect, useMemo } from 'react';
-import PorterCard from '../components/PorterCard';
 import { isRedSauce } from '../utils/closingSummary';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -645,14 +644,6 @@ export default function SupplyOrderPage() {
         >
           {noSupply ? 'No Supply Today — Recorded' : noSupplyMutation.isPending ? 'Marking...' : 'No Supply Today'}
         </Button>
-
-        {!noSupply && (
-          <PorterCard
-            date={date}
-            onSaved={(message) => setToast({ message, type: 'success' })}
-            onError={(message) => setToast({ message, type: 'error' })}
-          />
-        )}
 
         {/* Supply Change Logs */}
         {(logs.length > 0 || staffLogs.length > 0) && (

@@ -9,7 +9,7 @@ import {
   IconButton,
   TextField,
 } from '@mui/material';
-import { ArrowLeft, Plus, Trash2, Save, ClipboardCopy, FlaskConical, Droplets, Flame } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, Save, ClipboardCopy, FlaskConical, Droplets, Flame, Truck } from 'lucide-react';
 import { isAxiosError } from 'axios';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getDayExpenses, saveDayExpenses } from '../api/expenseApi';
@@ -28,7 +28,10 @@ interface LocalExpense {
   amount: string;
 }
 
-const PRESETS = [
+// Porter has no fixed price; staff type what they paid. Its description must
+// start with "Porter": the supplier statement deducts these from the bill.
+const PRESETS: { label: string; description: string; amount: number | null; icon: typeof Droplets }[] = [
+  { label: 'Porter', description: 'Porter', amount: null, icon: Truck },
   { label: 'Oil', description: 'Oil', amount: 130, icon: FlaskConical },
   { label: 'Water', description: 'Water', amount: 40, icon: Droplets },
 ];
@@ -140,6 +143,23 @@ export default function ExpensesPage() {
   }, [createCopyText]);
 
   const handleSave = useCallback(() => {
+    // A half-filled row would be dropped silently; for Porter that loses the
+    // supplier deduction, so stop and say which row needs fixing.
+    const incomplete = expenses.find((e) => {
+      const hasText = e.description.trim() !== '';
+      const hasAmount = parseFloat(e.amount) > 0;
+      return hasText !== hasAmount && (hasText || e.amount.trim() !== '');
+    });
+    if (incomplete) {
+      vibrate(haptics.error);
+      setToast({
+        message: incomplete.description.trim()
+          ? `Enter an amount for “${incomplete.description.trim()}”`
+          : 'Enter what the expense was for, or delete the row',
+        type: 'error',
+      });
+      return;
+    }
     const valid = expenses.filter((e) => e.description.trim() && parseFloat(e.amount) > 0);
     if (valid.length === 0) {
       setToast({ message: 'Add at least one expense', type: 'error' });
@@ -179,7 +199,7 @@ export default function ExpensesPage() {
                 size="small"
                 variant="outlined"
                 startIcon={<Icon size={16} />}
-                onClick={() => addExpense(preset.description, String(preset.amount))}
+                onClick={() => addExpense(preset.description, preset.amount === null ? '' : String(preset.amount))}
                 sx={{
                   textTransform: 'none',
                   fontWeight: 700,
@@ -190,7 +210,7 @@ export default function ExpensesPage() {
                   fontSize: { xs: '0.75rem', md: '0.85rem' },
                 }}
               >
-                {preset.label} ₹{preset.amount}
+                {preset.amount === null ? preset.label : `${preset.label} ₹${preset.amount}`}
               </Button>
             );
           })}
@@ -215,6 +235,10 @@ export default function ExpensesPage() {
             Cylinder
           </Button>
         </Box>
+
+        <Typography data-testid="porter-hint" sx={{ fontSize: '0.72rem', color: 'text.secondary', mt: -1, mb: 2 }}>
+          Paid the supply porter? Add it as {'“'}Porter{'”'}. Paying for another day{'’'}s supply? Write the date, e.g. {'“'}Porter 29/11{'”'}.
+        </Typography>
 
         <CylinderRefills
           date={targetDate}

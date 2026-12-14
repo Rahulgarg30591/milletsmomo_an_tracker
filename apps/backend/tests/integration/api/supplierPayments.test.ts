@@ -16,8 +16,14 @@ async function supply(date: string, items: { supplyItemId: number; quantity: num
   expect(res.status).toBe(201);
 }
 
-async function porter(date: string, amount: number, role: 'admin' | 'staff' = 'staff') {
-  return request(app).put('/api/supply/porter').set(await authHeader(role)).send({ orderDate: date, amount });
+/** Saves the day's expenses as staff do; this replaces whatever the day had. */
+async function expenses(date: string, items: { description: string; amount: number }[]) {
+  const res = await request(app).put('/api/expenses').set(await authHeader('staff')).send({ orderDate: date, items });
+  expect(res.status).toBe(201);
+}
+
+async function porter(date: string, amount: number) {
+  await expenses(date, [{ description: 'Porter', amount }, { description: 'Water', amount: 40 }]);
 }
 
 async function wastage(date: string, supplyItemId: number, wastagePieces: number) {
@@ -39,26 +45,60 @@ async function pay(dates: string[], extra: Record<string, unknown> = {}) {
     .send({ dates, paidOn: '2026-12-10', ...extra });
 }
 
-describe('porter charge API', () => {
-  it('staff record a porter charge and read it back', async () => {
-    const saved = await porter(DAY_1, 200);
-    expect(saved.status).toBe(200);
-    expect(saved.body.amount).toBe(200);
-
-    const read = await request(app).get(`/api/supply/porter?date=${DAY_1}`).set(await authHeader('staff'));
-    expect(read.body.amount).toBe(200);
-    expect(read.body.recordedByName).toEqual(expect.any(String));
+describe('porter from expenses', () => {
+  it('counts only expenses whose description starts with porter, any case or typo', async () => {
+    await supply(DAY_1, [{ supplyItemId: VEG_PACKET, quantity: 10 }]);
+    await expenses(DAY_1, [
+      { description: 'Porter', amount: 170 },
+      { description: 'porterr*', amount: 30 },
+      { description: 'Water', amount: 40 },
+      { description: 'Tea porter', amount: 30 },
+    ]);
+    const day = (await report()).days[0];
+    expect(day).toMatchObject({ supplyCost: 1380, porter: 200, payable: 1180 });
+    expect(day.porterLines.map((l: { description: string }) => l.description)).toEqual(['Porter', 'porterr*']);
   });
 
-  it('an amount of 0 clears it', async () => {
+  it('moves a dated porter entry to the day it names', async () => {
+    await supply(DAY_1, [{ supplyItemId: VEG_PACKET, quantity: 1 }]);
+    await supply(DAY_2, [{ supplyItemId: VEG_PACKET, quantity: 1 }]);
+    // Both porters paid on the 2nd: one for the 1st, one for the 2nd.
+    await expenses(DAY_2, [{ description: 'Porter 1/12', amount: 155 }, { description: 'Porter 2/12', amount: 200 }]);
+    const [d1, d2] = (await report()).days;
+    expect(d1).toMatchObject({ orderDate: DAY_1, porter: 155, payable: 138 - 155 });
+    expect(d1.porterLines[0]).toMatchObject({ description: 'Porter 1/12', enteredOn: DAY_2 });
+    expect(d2).toMatchObject({ orderDate: DAY_2, porter: 200 });
+  });
+
+  it('finds a dated entry made after the range ends', async () => {
+    await supply(DAY_1, [{ supplyItemId: VEG_PACKET, quantity: 1 }]);
+    await expenses('2026-12-04', [{ description: 'Porter 01/12', amount: 150 }]);
+    const body = await report(DAY_1, DAY_1);
+    expect(body.days[0]).toMatchObject({ orderDate: DAY_1, porter: 150 });
+  });
+
+  it('ignores a porter dated before tracking began', async () => {
+    await supply(DAY_1, [{ supplyItemId: VEG_PACKET, quantity: 1 }]);
+    await expenses(DAY_1, [{ description: 'Porter 30/11', amount: 200 }, { description: 'Porter', amount: 150 }]);
+    const body = await report();
+    expect(body.days).toHaveLength(1);
+    expect(body.days[0]).toMatchObject({ orderDate: DAY_1, porter: 150 });
+  });
+
+  it('lists a porter with no supply that day, so a wrong date can be spotted', async () => {
+    await porter(DAY_3, 180);
+    const body = await report();
+    expect(body.days[0]).toMatchObject({ orderDate: DAY_3, supplyCost: 0, porter: 180, payable: -180 });
+  });
+
+  it('flags a paid day whose porter expense changed after payment', async () => {
+    await supply(DAY_1, [{ supplyItemId: VEG_PACKET, quantity: 10 }]);
     await porter(DAY_1, 200);
-    const cleared = await porter(DAY_1, 0);
-    expect(cleared.body.amount).toBeNull();
-  });
-
-  it('refuses a negative or implausible amount', async () => {
-    expect((await porter(DAY_1, -5)).status).toBe(400);
-    expect((await porter(DAY_1, 50000)).status).toBe(400);
+    expect((await pay([DAY_1])).status).toBe(201);
+    await porter(DAY_1, 250);
+    const day = (await report()).days[0];
+    expect(day.payment.paid).toMatchObject({ porter: 200, payable: 1180 });
+    expect(day).toMatchObject({ porter: 250, payable: 1130, changedSincePaid: true });
   });
 });
 

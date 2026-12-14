@@ -5,14 +5,11 @@ import {
   recordPaymentSchema,
   paymentIdSchema,
   receiptSchema,
-  getPorterSchema,
-  savePorterSchema,
   decodeReceipt,
 } from '../validators/supplierPaymentValidators.js';
 import * as supplierPaymentService from '../services/supplierPaymentService.js';
 import type { ReceiptInput, SupplierPaymentSummary } from '../services/supplierPaymentService.js';
 import * as staffLogService from '../services/staffLogService.js';
-import { notifyAdmins, isStaffActor } from '../services/notificationService.js';
 
 function badRequest(res: Response, err: any): void {
   res.status(400).json({ error: err.errors?.[0]?.message ?? 'Invalid input', details: err.errors });
@@ -137,44 +134,6 @@ export async function setReceipt(req: Request, res: Response, next: NextFunction
     }
     await logPayment(payment, 'receipt', userId);
     res.json(payment);
-  } catch (err: any) {
-    if (err.name === 'ZodError') return badRequest(res, err);
-    next(err);
-  }
-}
-
-/** Staff and admin: the porter charge for a day. */
-export async function getPorter(req: Request, res: Response, next: NextFunction): Promise<void> {
-  try {
-    const { date } = getPorterSchema.parse(req.query);
-    res.json(await supplierPaymentService.getPorterCharge(date));
-  } catch (err: any) {
-    if (err.name === 'ZodError') return badRequest(res, err);
-    next(err);
-  }
-}
-
-/** Staff and admin: record the porter paid to bring the day's supply. */
-export async function savePorter(req: Request, res: Response, next: NextFunction): Promise<void> {
-  try {
-    const { orderDate, amount } = savePorterSchema.parse(req.body);
-    const user = req.user!;
-    const result = await supplierPaymentService.savePorterCharge(orderDate, amount, user.id);
-    const details = amount === 0 ? 'Cleared porter charge' : `Recorded porter charge ₹${amount}`;
-    try {
-      await staffLogService.createLog(orderDate, 'porter_charge', user.id, details, { orderDate, amount });
-    } catch {
-      // Log failure should not block the save
-    }
-    if (isStaffActor(user.role)) {
-      await notifyAdmins({
-        title: 'Porter charge saved',
-        body: `${user.displayName}: ${details.toLowerCase()} for ${orderDate}`,
-        url: '/admin/supplier-payments',
-        tag: `porter-${orderDate}`,
-      });
-    }
-    res.json(result);
   } catch (err: any) {
     if (err.name === 'ZodError') return badRequest(res, err);
     next(err);
