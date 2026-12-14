@@ -38,14 +38,6 @@ export const paymentIdSchema = z.object({
   id: z.coerce.number().int().positive(),
 });
 
-export const getPorterSchema = z.object({ date });
-
-export const savePorterSchema = z.object({
-  orderDate: date,
-  // A porter trip costs a few hundred rupees; the ceiling catches a slipped digit.
-  amount: z.number().min(0, 'Enter ₹0 or more').max(5000, 'Porter charge looks too high'),
-});
-
 const SIGNATURES: Record<(typeof RECEIPT_MIME_TYPES)[number], (b: Buffer) => boolean> = {
   'image/jpeg': (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
   'image/png': (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),

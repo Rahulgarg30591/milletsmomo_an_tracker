@@ -15,7 +15,6 @@
 DROP TABLE IF EXISTS supplier_payment_days      CASCADE;
 DROP TABLE IF EXISTS supplier_payments          CASCADE;
 DROP TABLE IF EXISTS supplier_payment_receipts  CASCADE;
-DROP TABLE IF EXISTS supply_porter_charges      CASCADE;
 DROP TABLE IF EXISTS push_subscriptions         CASCADE;
 DROP TABLE IF EXISTS daily_closing_cash         CASCADE;
 DROP TABLE IF EXISTS staff_takeaway_items       CASCADE;
@@ -315,16 +314,6 @@ CREATE TABLE push_subscriptions (
   auth        VARCHAR(100)  NOT NULL,
   user_id     INTEGER       NOT NULL REFERENCES users(id),
   created_at  TIMESTAMPTZ   NOT NULL DEFAULT NOW()
-);
-
--- Porter paid by the shop to bring the day's supply; Millets Momo reimburses
--- it by deducting it from what we owe. Kept apart from daily_supply_orders
--- because editing an order deletes and re-inserts that row.
-CREATE TABLE supply_porter_charges (
-  order_date   DATE          PRIMARY KEY,
-  amount       NUMERIC(10,2) NOT NULL CHECK (amount > 0),
-  recorded_by  INTEGER       NOT NULL REFERENCES users(id),
-  recorded_at  TIMESTAMPTZ   NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE supplier_payment_receipts (

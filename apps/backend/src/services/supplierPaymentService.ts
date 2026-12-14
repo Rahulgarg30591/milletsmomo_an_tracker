@@ -1,6 +1,7 @@
 import { query, withTransaction } from '../db/pool.js';
 import { roundMoney } from '../utils/pricing.js';
 import { normalizeText } from '../utils/text.js';
+import { PORTER_PATTERN, MAX_PORTER_LOOKBACK_DAYS, porterDate } from '../utils/porterExpenses.js';
 
 /** One supplied item on a day, priced at what that day's order recorded. */
 export interface SupplyLineInput {
@@ -48,10 +49,20 @@ export interface SupplierDayPayment {
   paid: SupplierDayFigures;
 }
 
+/** A porter expense counted against a supply day, as staff wrote it. */
+export interface PorterLine {
+  expenseId: number;
+  description: string;
+  amount: number;
+  /** The day the expense was entered; differs from the supply day for "Porter 29/11" entered on the 30th. */
+  enteredOn: string;
+}
+
 export interface SupplierDay extends SupplierDayFigures {
   orderDate: string;
   supplyLines: SupplyLine[];
   wastageLines: WastageLine[];
+  porterLines: PorterLine[];
   payment: SupplierDayPayment | null;
   /** True for a paid day whose figures have changed since it was paid. */
   changedSincePaid: boolean;
@@ -147,15 +158,22 @@ function sameFigures(a: SupplierDayFigures, b: SupplierDayFigures): boolean {
 }
 
 /**
- * Every day in [from, to] with something to settle — supply, porter or
- * wastage — or already paid, oldest first.
- */
-/**
  * First day the statement covers. Millets Momo was paid in full up to
  * 30 Nov 2026; earlier days count as settled. Mirrors shared/src/supplier.ts.
  */
 export const SUPPLIER_TRACKING_START = '2026-12-01';
 
+function addDaysIso(date: string, days: number): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Every day in [from, to] with something to settle — supply, porter or
+ * wastage — or already paid, oldest first. Porter comes from the day's
+ * expenses (see utils/porterExpenses).
+ */
 export async function getSupplierDays(from: string, to: string): Promise<SupplierDay[]> {
   if (to < SUPPLIER_TRACKING_START) return [];
   if (from < SUPPLIER_TRACKING_START) from = SUPPLIER_TRACKING_START;
@@ -187,9 +205,13 @@ export async function getSupplierDays(from: string, to: string): Promise<Supplie
        ORDER BY cs.order_date, CASE si.category WHEN 'momo_packet' THEN 1 WHEN 'sauce' THEN 2 ELSE 3 END, si.id`,
       [from, to],
     ),
-    query<{ order_date: string; amount: number }>(
-      'SELECT order_date, amount FROM supply_porter_charges WHERE order_date BETWEEN $1 AND $2',
-      [from, to],
+    // Expenses entered up to a week after the range can name a day inside it
+    // ("Porter 29/11" entered on 30 Nov), so the window runs past `to`.
+    query<{ id: number; order_date: string; description: string; amount: number }>(
+      `SELECT id, order_date, description, amount FROM day_expenses
+       WHERE order_date BETWEEN $1 AND $2 AND description ~* $3
+       ORDER BY order_date, id`,
+      [from, addDaysIso(to, MAX_PORTER_LOOKBACK_DAYS), PORTER_PATTERN],
     ),
     query<{ order_date: string; payment_id: number; paid_on: string; supply_cost: number; porter: number; wastage: number; payable: number }>(
       `SELECT d.order_date, d.payment_id, p.paid_on, d.supply_cost, d.porter, d.wastage, d.payable
@@ -224,7 +246,14 @@ export async function getSupplierDays(from: string, to: string): Promise<Supplie
     });
     wastageByDate.set(r.order_date, lines);
   }
-  const porterByDate = new Map(porterRows.map((r) => [r.order_date, r.amount]));
+  const porterByDate = new Map<string, PorterLine[]>();
+  for (const r of porterRows) {
+    const day = porterDate(r.description, r.order_date);
+    if (day < from || day > to) continue;
+    const lines = porterByDate.get(day) ?? [];
+    lines.push({ expenseId: r.id, description: r.description, amount: r.amount, enteredOn: r.order_date });
+    porterByDate.set(day, lines);
+  }
   const paidByDate = new Map(paidRows.map((r) => [r.order_date, r]));
 
   const dates = new Set<string>([
@@ -238,7 +267,7 @@ export async function getSupplierDays(from: string, to: string): Promise<Supplie
     const { figures, supplyLines, wastageLines } = computeSupplierDay(
       supplyByDate.get(orderDate) ?? [],
       wastageByDate.get(orderDate) ?? [],
-      porterByDate.get(orderDate) ?? 0,
+      (porterByDate.get(orderDate) ?? []).reduce((sum, l) => sum + l.amount, 0),
     );
     const paidRow = paidByDate.get(orderDate);
     const payment: SupplierDayPayment | null = paidRow
@@ -253,6 +282,7 @@ export async function getSupplierDays(from: string, to: string): Promise<Supplie
       ...figures,
       supplyLines,
       wastageLines,
+      porterLines: porterByDate.get(orderDate) ?? [],
       payment,
       changedSincePaid: payment !== null && !sameFigures(payment.paid, figures),
     };
@@ -462,44 +492,4 @@ export async function getReceipt(paymentId: number): Promise<Receipt | null> {
   );
   const row = rows[0];
   return row ? { fileName: row.file_name, mimeType: row.mime_type, dataBase64: row.data.toString('base64') } : null;
-}
-
-export interface PorterCharge {
-  orderDate: string;
-  amount: number | null;
-  recordedByName: string | null;
-  recordedAt: string | null;
-}
-
-/** The porter charge recorded for a day, or nulls when none. */
-export async function getPorterCharge(date: string): Promise<PorterCharge> {
-  const rows = await query<{ amount: number; display_name: string; recorded_at: Date }>(
-    `SELECT c.amount, u.display_name, c.recorded_at
-     FROM supply_porter_charges c JOIN users u ON u.id = c.recorded_by
-     WHERE c.order_date = $1`,
-    [date],
-  );
-  const row = rows[0];
-  return {
-    orderDate: date,
-    amount: row ? row.amount : null,
-    recordedByName: row ? row.display_name : null,
-    recordedAt: row ? new Date(row.recorded_at).toISOString() : null,
-  };
-}
-
-/** Records or replaces the day's porter charge; an amount of 0 clears it. */
-export async function savePorterCharge(date: string, amount: number, userId: number): Promise<PorterCharge> {
-  if (amount === 0) {
-    await query('DELETE FROM supply_porter_charges WHERE order_date = $1', [date]);
-  } else {
-    await query(
-      `INSERT INTO supply_porter_charges (order_date, amount, recorded_by)
-       VALUES ($1, $2, $3)
-       ON CONFLICT (order_date) DO UPDATE
-         SET amount = EXCLUDED.amount, recorded_by = EXCLUDED.recorded_by, recorded_at = NOW()`,
-      [date, amount, userId],
-    );
-  }
-  return getPorterCharge(date);
 }

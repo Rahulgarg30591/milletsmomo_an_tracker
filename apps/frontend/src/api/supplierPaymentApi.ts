@@ -28,8 +28,18 @@ export interface SupplierWastageLine {
   lineTotal: number;
 }
 
+/** A porter expense counted against a supply day, as staff wrote it. */
+export interface SupplierPorterLine {
+  expenseId: number;
+  description: string;
+  amount: number;
+  /** Day the expense was entered; differs for "Porter 29/11" entered on the 30th. */
+  enteredOn: string;
+}
+
 export interface SupplierDay extends SupplierFigures {
   orderDate: string;
+  porterLines: SupplierPorterLine[];
   supplyLines: SupplierSupplyLine[];
   wastageLines: SupplierWastageLine[];
   payment: { paymentId: number; paidOn: string; paid: SupplierFigures } | null;
@@ -71,13 +81,6 @@ export interface ReceiptUpload {
   dataBase64: string;
 }
 
-export interface PorterCharge {
-  orderDate: string;
-  amount: number | null;
-  recordedByName: string | null;
-  recordedAt: string | null;
-}
-
 export async function getSupplierReport(from: string, to: string): Promise<SupplierReport> {
   const res = await client.get<SupplierReport>('/admin/supplier-payments/days', { params: { from, to } });
   return res.data;
@@ -110,15 +113,5 @@ export async function getSupplierReceipt(id: number): Promise<ReceiptUpload> {
 
 export async function setSupplierReceipt(id: number, receipt: ReceiptUpload): Promise<SupplierPayment> {
   const res = await client.put<SupplierPayment>(`/admin/supplier-payments/${id}/receipt`, receipt);
-  return res.data;
-}
-
-export async function getPorterCharge(date: string): Promise<PorterCharge> {
-  const res = await client.get<PorterCharge>('/supply/porter', { params: { date } });
-  return res.data;
-}
-
-export async function savePorterCharge(orderDate: string, amount: number): Promise<PorterCharge> {
-  const res = await client.put<PorterCharge>('/supply/porter', { orderDate, amount });
   return res.data;
 }

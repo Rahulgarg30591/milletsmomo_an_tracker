@@ -411,15 +411,13 @@ Admin only. Each add, edit and delete writes a `staff_leave` staff log.
 What the shop owes Millets Momo, per day: **payable = supply cost − porter − wastage**.
 
 - Supply cost: packets received (from verification), else packets ordered, at that day's packet price.
-- Porter: paid by the shop, reimbursed by Millets Momo, so deducted.
+- Porter: paid by the shop, reimbursed by Millets Momo, so deducted. Read from the day's **expenses**: any
+  expense whose description starts with "porter" (any case, typos like "Porterr" included). A day/month in the
+  description ("Porter 29/11") moves it to that day when that is 0–7 days before the entry. Each day lists its
+  porter entries in `porterLines` (`expenseId, description, amount, enteredOn`).
 - Wastage: wasted pieces × (packet price ÷ pieces per packet; 24 for momos).
 - Days before **1 Dec 2026** are never listed: everything up to 30 Nov 2026 was paid outside the app.
 - Paying a day freezes its figures in `supplier_payment_days`; a day can be paid only once.
-
-### GET / PUT `/api/supply/porter` (staff, admin)
-
-`GET ?date=YYYY-MM-DD` returns `{ orderDate, amount, recordedByName, recordedAt }` (`amount` null when none).
-`PUT { orderDate, amount }` records it; `amount: 0` clears it. Range ₹0–₹5,000. Staff saves push an admin alert.
 
 ### GET `/api/admin/supplier-payments/days?from=&to=` (admin)
 

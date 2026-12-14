@@ -13,7 +13,7 @@ test.describe('Supplier payments', () => {
     await resetData();
   });
 
-  test('staff record porter; admin sees supply less porter and wastage, marks the day paid, and gets a PDF', async ({ page, request }) => {
+  test('staff record porter as an expense; admin sees supply less porter and wastage, marks the day paid, and gets a PDF', async ({ page, request }) => {
     // 10 Veg packets = ₹1,380; 24 wasted pieces = one packet = ₹138.
     const admin = await auth(request, 'admin');
     expect((await request.post('/api/admin/supply/order', {
@@ -25,12 +25,14 @@ test.describe('Supplier payments', () => {
       data: { orderDate: today(), items: [{ supplyItemId: VEG_PACKET, packetsLeft: 0, piecesLeft: 0, wastagePieces: 24, hasConflict: false, conflictReason: null }] },
     })).status()).toBe(201);
 
-    // Staff enter the porter on the verification page.
+    // Staff pay the porter and record it as an expense, as they always have.
     await signIn(page, 'staff');
-    await page.goto(`/day/${today()}/verify`);
-    await page.getByTestId('porter-input').fill('200');
-    await page.getByRole('button', { name: 'Save Porter' }).click();
-    await expect(page.getByTestId('porter-saved')).toHaveText('Saved ₹200');
+    await page.goto(`/day/${today()}/expenses`);
+    await expect(page.getByTestId('porter-hint')).toBeVisible();
+    await page.getByRole('button', { name: 'Porter', exact: true }).click();
+    await page.getByPlaceholder('0').last().fill('200');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByText('₹200.00')).toBeVisible();
 
     // Admin: ₹1,380 − ₹200 − ₹138 = ₹1,042 pending.
     await signIn(page, 'admin');
@@ -44,7 +46,8 @@ test.describe('Supplier payments', () => {
     await row.getByRole('button', { name: 'Details' }).click();
     await expect(row).toContainText('10 × ₹138');
     await expect(row).toContainText('24 pcs × ₹5.75');
-    await expect(row).toContainText('−₹200');
+    await expect(row.getByTestId('supplier-porter-line')).toContainText('Porter (expense: “Porter”)');
+    await expect(row.getByTestId('supplier-porter-line')).toContainText('−₹200');
 
     // PDF of what is shown.
     const download = page.waitForEvent('download');
@@ -78,5 +81,17 @@ test.describe('Supplier payments', () => {
     await page.goto('/admin/supplier-payments');
     await expect(page.getByText('Access Denied')).toBeVisible();
     await expect(page.getByTestId('supplier-pending-total')).toHaveCount(0);
+  });
+
+  test('admin is warned about a supply day with no porter expense', async ({ page, request }) => {
+    const admin = await auth(request, 'admin');
+    expect((await request.post('/api/admin/supply/order', {
+      headers: admin,
+      data: { orderDate: today(), items: [{ supplyItemId: VEG_PACKET, quantity: 1 }] },
+    })).status()).toBe(201);
+    await signIn(page, 'admin');
+    await page.goto('/admin/supplier-payments');
+    const row = page.locator(`[data-testid="supplier-day-row"][data-date="${today()}"]`);
+    await expect(row.getByTestId('supplier-day-warning')).toHaveText('No porter expense recorded');
   });
 });

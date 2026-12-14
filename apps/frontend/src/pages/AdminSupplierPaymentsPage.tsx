@@ -499,6 +499,17 @@ function DayRow({ day, checked, onToggle, open, onOpen }: { day: SupplierDay; ch
   const deductions = [f.porter ? `porter −${formatRupees(f.porter)}` : '', f.wastage ? `wastage −${formatRupees(f.wastage)}` : '']
     .filter(Boolean)
     .join(' · ');
+  // Porter is paid on every delivery, so its absence (or porter without a
+  // delivery) usually means an expense was missed or dated wrongly.
+  const hasSupply = day.supplyLines.length > 0;
+  const hasPorter = day.porterLines.length > 0;
+  const warning = day.payment
+    ? null
+    : hasPorter && !hasSupply
+      ? { text: 'Porter but no supply on this day — check the expense date', strong: true }
+      : hasSupply && !hasPorter
+        ? { text: 'No porter expense recorded', strong: false }
+        : null;
   return (
     <Box data-testid="supplier-day-row" data-date={day.orderDate} data-paid={day.payment ? 'true' : 'false'} sx={{ borderBottom: 1, borderColor: 'divider', '&:last-child': { borderBottom: 0 } }}>
       <Box sx={{ display: 'flex', alignItems: 'center', pl: 0.5, pr: 1, py: 0.75 }}>
@@ -521,6 +532,11 @@ function DayRow({ day, checked, onToggle, open, onOpen }: { day: SupplierDay; ch
             />
             {day.changedSincePaid && <AlertTriangle size={14} color="#D97706" aria-label="Changed after payment" />}
           </Box>
+          {warning && (
+            <Typography data-testid="supplier-day-warning" sx={{ fontSize: '0.7rem', fontWeight: 700, color: warning.strong ? 'warning.main' : 'text.secondary' }}>
+              {warning.text}
+            </Typography>
+          )}
           <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>
             Supply {formatRupees(f.supplyCost)}
             {deductions && ` · ${deductions}`}
@@ -561,13 +577,16 @@ function DayRow({ day, checked, onToggle, open, onOpen }: { day: SupplierDay; ch
               <Typography sx={{ fontSize: 'inherit', fontWeight: 700, minWidth: 64, textAlign: 'right' }}>−{formatRupees(l.lineTotal)}</Typography>
             </Box>
           ))}
-          {day.porter > 0 && (
-            <Box sx={{ display: 'flex', gap: 1, py: 0.25, color: 'error.main' }}>
-              <Typography sx={{ flex: 1, fontSize: 'inherit' }}>Porter</Typography>
-              <Typography sx={{ fontSize: 'inherit', fontWeight: 700, minWidth: 64, textAlign: 'right' }}>−{formatRupees(day.porter)}</Typography>
+          {day.porterLines.map((l) => (
+            <Box key={`p${l.expenseId}`} data-testid="supplier-porter-line" sx={{ display: 'flex', gap: 1, py: 0.25, color: 'error.main' }}>
+              <Typography sx={{ flex: 1, fontSize: 'inherit' }}>
+                Porter (expense: {'“'}{l.description}{'”'}
+                {l.enteredOn !== day.orderDate && `, entered ${formatDateLabel(l.enteredOn)}`})
+              </Typography>
+              <Typography sx={{ fontSize: 'inherit', fontWeight: 700, minWidth: 64, textAlign: 'right' }}>−{formatRupees(l.amount)}</Typography>
             </Box>
-          )}
-          {day.supplyLines.length === 0 && day.wastageLines.length === 0 && day.porter === 0 && (
+          ))}
+          {day.supplyLines.length === 0 && day.wastageLines.length === 0 && day.porterLines.length === 0 && (
             <Typography sx={{ fontSize: 'inherit', color: 'text.secondary' }}>No supply details left for this day.</Typography>
           )}
         </Box>
