@@ -94,4 +94,13 @@ test.describe('Supplier payments', () => {
     const row = page.locator(`[data-testid="supplier-day-row"][data-date="${today()}"]`);
     await expect(row.getByTestId('supplier-day-warning')).toHaveText('No porter expense recorded');
   });
+
+  test('a Porter expense without an amount is not saved silently', async ({ page }) => {
+    await signIn(page, 'staff');
+    await page.goto(`/day/${today()}/expenses`);
+    await page.getByRole('button', { name: 'Porter', exact: true }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByText('Enter an amount for “Porter”')).toBeVisible();
+    await expect(page).toHaveURL(/\/expenses$/);
+  });
 });

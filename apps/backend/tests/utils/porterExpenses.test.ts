@@ -18,7 +18,6 @@ describe('porterDate', () => {
     expect(porterDate('Porter 29/11', '2026-11-30')).toBe('2026-11-29');
     expect(porterDate('Porter 30/11', '2026-11-30')).toBe('2026-11-30');
     expect(porterDate('porter 3-12', '2026-12-05')).toBe('2026-12-03');
-    expect(porterDate('porter 03.12', '2026-12-05')).toBe('2026-12-03');
   });
 
   it('takes the previous year for a December porter entered in January', () => {
@@ -34,5 +33,8 @@ describe('porterDate', () => {
     expect(porterDate('Porter 10 upi', '2026-12-05')).toBe('2026-12-05');
     expect(porterDate('Porter 31/02', '2026-03-01')).toBe('2026-03-01');
     expect(porterDate('Porter 5/13', '2026-12-05')).toBe('2026-12-05');
+    expect(porterDate('porter 1.5 kg', '2026-05-03')).toBe('2026-05-03');
+    expect(porterDate('porter 03.12', '2026-12-05')).toBe('2026-12-05');
+    expect(porterDate('porter 101/5', '2026-05-03')).toBe('2026-05-03');
   });
 });

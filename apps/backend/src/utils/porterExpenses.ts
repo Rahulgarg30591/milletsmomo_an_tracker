@@ -33,13 +33,14 @@ function daysBetween(from: string, to: string): number {
 
 /**
  * The supply day a porter expense belongs to: the date written in its
- * description (day/month, separated by / - or .) when that is a real date on
+ * description (day/month, separated by / or -; not ".", which reads as a
+ * quantity like "1.5") when that is a real date on
  * or up to a week before the day the expense was entered, otherwise the day it
  * was entered. The year is the entry's year, or the year before when the
  * written month is later in the year (a December porter entered in January).
  */
 export function porterDate(description: string, enteredOn: string): string {
-  const m = description.match(/(\d{1,2})\s*[/.-]\s*(\d{1,2})(?!\d)/);
+  const m = description.match(/(?<!\d)(\d{1,2})\s*[/-]\s*(\d{1,2})(?![\d.])/);
   if (!m) return enteredOn;
   const day = Number(m[1]);
   const month = Number(m[2]);

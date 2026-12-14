@@ -143,6 +143,23 @@ export default function ExpensesPage() {
   }, [createCopyText]);
 
   const handleSave = useCallback(() => {
+    // A half-filled row would be dropped silently; for Porter that loses the
+    // supplier deduction, so stop and say which row needs fixing.
+    const incomplete = expenses.find((e) => {
+      const hasText = e.description.trim() !== '';
+      const hasAmount = parseFloat(e.amount) > 0;
+      return hasText !== hasAmount && (hasText || e.amount.trim() !== '');
+    });
+    if (incomplete) {
+      vibrate(haptics.error);
+      setToast({
+        message: incomplete.description.trim()
+          ? `Enter an amount for “${incomplete.description.trim()}”`
+          : 'Enter what the expense was for, or delete the row',
+        type: 'error',
+      });
+      return;
+    }
     const valid = expenses.filter((e) => e.description.trim() && parseFloat(e.amount) > 0);
     if (valid.length === 0) {
       setToast({ message: 'Add at least one expense', type: 'error' });
