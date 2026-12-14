@@ -5,10 +5,16 @@
 --   npm run prod:db:apply -- 2026-12-14-porter-from-expenses.sql
 -- Safe to run more than once.
 
+-- The emptiness check runs through EXECUTE so it is only planned when the
+-- table exists; a plain SELECT inside the IF fails once it has been dropped.
 DO $$
+DECLARE
+  has_rows boolean;
 BEGIN
-  IF to_regclass('public.supply_porter_charges') IS NOT NULL
-     AND NOT EXISTS (SELECT 1 FROM supply_porter_charges) THEN
-    DROP TABLE supply_porter_charges;
+  IF to_regclass('public.supply_porter_charges') IS NOT NULL THEN
+    EXECUTE 'SELECT EXISTS (SELECT 1 FROM supply_porter_charges)' INTO has_rows;
+    IF NOT has_rows THEN
+      DROP TABLE supply_porter_charges;
+    END IF;
   END IF;
 END $$;
