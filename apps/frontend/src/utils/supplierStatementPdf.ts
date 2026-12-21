@@ -301,7 +301,7 @@ function cumulativeBody(doc: Doc, days: SupplierDay[], at: { margin: number; rig
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(110);
-  doc.text('Wastage is counted in pieces and shown in packets of 24; its value is pieces at packet price / 24.', margin, y);
+  doc.text('Wastage is counted in pieces and shown in packets; its value is pieces at the packet price per piece.', margin, y);
 }
 
 /**

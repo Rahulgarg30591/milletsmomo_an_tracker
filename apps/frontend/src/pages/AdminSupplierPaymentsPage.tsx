@@ -81,6 +81,7 @@ export default function AdminSupplierPaymentsPage() {
   const [receiptView, setReceiptView] = useState<{ url: string; name: string; isPdf: boolean } | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfMenu, setPdfMenu] = useState<HTMLElement | null>(null);
+  const pdfRunning = useRef(false);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const attachFor = useRef<number | null>(null);
   const attachInput = useRef<HTMLInputElement>(null);
@@ -176,7 +177,9 @@ export default function AdminSupplierPaymentsPage() {
   const downloadPdf = async (mode: WastageMode) => {
     setPdfMenu(null);
     const source = selectedDays.length > 0 ? selectedDays : [...days].reverse();
-    if (source.length === 0) return;
+    // A quick second tap while the menu closes must not start another PDF.
+    if (source.length === 0 || pdfRunning.current) return;
+    pdfRunning.current = true;
     setPdfBusy(true);
     try {
       const start = source[0].orderDate;
@@ -187,6 +190,7 @@ export default function AdminSupplierPaymentsPage() {
     } catch {
       setToast({ message: 'Couldn’t create the PDF', type: 'error' });
     } finally {
+      pdfRunning.current = false;
       setPdfBusy(false);
     }
   };
