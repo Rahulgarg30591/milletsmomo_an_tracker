@@ -11,6 +11,9 @@ import {
   DialogContent,
   DialogTitle,
   IconButton,
+  ListItemText,
+  Menu,
+  MenuItem,
   Paper,
   TextField,
   ToggleButton,
@@ -34,7 +37,13 @@ import {
 } from '../api/supplierPaymentApi';
 import { addDays, formatDateLabel, getToday } from '../utils/dateUtils';
 import { formatRupees } from '../utils/cylinder';
-import { buildSupplierStatementPdf, shareOrDownloadPdf, statementFigures, statementFileName } from '../utils/supplierStatementPdf';
+import {
+  buildSupplierStatementPdf,
+  shareOrDownloadPdf,
+  statementFigures,
+  statementFileName,
+  type WastageMode,
+} from '../utils/supplierStatementPdf';
 import { prepareReceipt, receiptBlob } from '../utils/receiptFile';
 import { trackPageView } from '../utils/tracking';
 import SkeletonLoader from '../components/animations/SkeletonLoader';
@@ -71,6 +80,7 @@ export default function AdminSupplierPaymentsPage() {
   const [undoTarget, setUndoTarget] = useState<SupplierPayment | null>(null);
   const [receiptView, setReceiptView] = useState<{ url: string; name: string; isPdf: boolean } | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfMenu, setPdfMenu] = useState<HTMLElement | null>(null);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const attachFor = useRef<number | null>(null);
   const attachInput = useRef<HTMLInputElement>(null);
@@ -163,15 +173,16 @@ export default function AdminSupplierPaymentsPage() {
   const closeReceipt = () => setReceiptView(null);
 
   /** PDF of the ticked days, or of every day shown when none are ticked. */
-  const downloadPdf = async () => {
+  const downloadPdf = async (mode: WastageMode) => {
+    setPdfMenu(null);
     const source = selectedDays.length > 0 ? selectedDays : [...days].reverse();
     if (source.length === 0) return;
     setPdfBusy(true);
     try {
       const start = source[0].orderDate;
       const end = source[source.length - 1].orderDate;
-      const blob = await buildSupplierStatementPdf(source, start, end);
-      const result = await shareOrDownloadPdf(blob, statementFileName(start, end));
+      const blob = await buildSupplierStatementPdf(source, start, end, mode);
+      const result = await shareOrDownloadPdf(blob, statementFileName(start, end, mode));
       if (result === 'downloaded') setToast({ message: 'Statement PDF downloaded', type: 'success' });
     } catch {
       setToast({ message: 'Couldn’t create the PDF', type: 'error' });
@@ -215,12 +226,26 @@ export default function AdminSupplierPaymentsPage() {
             variant="outlined"
             startIcon={<FileDown size={16} />}
             disabled={pdfBusy || days.length === 0}
-            onClick={downloadPdf}
+            onClick={(e) => setPdfMenu(e.currentTarget)}
             data-testid="supplier-pdf"
             sx={{ textTransform: 'none', fontWeight: 700, borderRadius: 2 }}
           >
             {pdfBusy ? 'Making…' : selected.size > 0 ? `PDF (${selected.size})` : 'PDF'}
           </Button>
+          <Menu
+            anchorEl={pdfMenu}
+            open={pdfMenu !== null}
+            onClose={() => setPdfMenu(null)}
+            anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+            transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+          >
+            <MenuItem onClick={() => downloadPdf('daily')} data-testid="supplier-pdf-daily">
+              <ListItemText primary="Wastage per day" secondary="Each day's wastage in rupees" />
+            </MenuItem>
+            <MenuItem onClick={() => downloadPdf('cumulative')} data-testid="supplier-pdf-cumulative">
+              <ListItemText primary="Wastage totals" secondary="Total packets wasted per item for the period" />
+            </MenuItem>
+          </Menu>
         </Box>
 
         {/* Range */}
