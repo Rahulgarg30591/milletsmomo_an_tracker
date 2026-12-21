@@ -49,10 +49,15 @@ test.describe('Supplier payments', () => {
     await expect(row.getByTestId('supplier-porter-line')).toContainText('Porter (expense: “Porter”)');
     await expect(row.getByTestId('supplier-porter-line')).toContainText('−₹200');
 
-    // PDF of what is shown.
+    // PDF of what is shown: wastage per day, or totals per item.
     const download = page.waitForEvent('download');
     await page.getByTestId('supplier-pdf').click();
+    await page.getByTestId('supplier-pdf-daily').click();
     expect((await download).suggestedFilename()).toBe(`supplier-statement_${today()}_to_${today()}.pdf`);
+    const totals = page.waitForEvent('download');
+    await page.getByTestId('supplier-pdf').click();
+    await page.getByTestId('supplier-pdf-cumulative').click();
+    expect((await totals).suggestedFilename()).toBe(`supplier-statement_${today()}_to_${today()}_wastage-totals.pdf`);
 
     // Mark paid.
     await row.getByRole('checkbox').check();
