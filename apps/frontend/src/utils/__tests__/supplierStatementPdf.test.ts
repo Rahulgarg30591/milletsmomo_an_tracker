@@ -93,14 +93,14 @@ function wasteDay(orderDate: string, lines: SupplierWastageLine[]): SupplierDay 
 }
 
 describe('formatPackets', () => {
-  it('shows momo wastage in packets of 24 with the pieces', () => {
-    expect(formatPackets(24, 24)).toBe('1 pkt (24 pcs)');
-    expect(formatPackets(36, 24)).toBe('1.5 pkt (36 pcs)');
-    expect(formatPackets(10, 24)).toBe('0.42 pkt (10 pcs)');
+  it('shows momo wastage in packets of 24', () => {
+    expect(formatPackets(24, 24)).toBe('1 packet');
+    expect(formatPackets(36, 24)).toBe('1.5 packets');
+    expect(formatPackets(10, 24)).toBe('0.42 packets');
   });
 
-  it('shows an item sold by the packet as packets only', () => {
-    expect(formatPackets(2, 1)).toBe('2 pkt');
+  it('counts an item sold by the packet as is', () => {
+    expect(formatPackets(2, 1)).toBe('2 packets');
   });
 });
 
@@ -116,15 +116,7 @@ describe('summarizeWastage', () => {
       ['Veg Momos', 36],
       ['Paneer Momos', 12],
     ]);
-    expect(formatPackets(totals[0].pieces, totals[0].piecesPer)).toBe('1.5 pkt (36 pcs)');
-  });
-
-  it('values each day at its own price', () => {
-    const days = [
-      wasteDay('2026-12-01', [waste(1, 'Veg Momos (24 Pcs)', 24, 120)]),
-      wasteDay('2026-12-02', [waste(1, 'Veg Momos (24 Pcs)', 24, 144)]),
-    ];
-    expect(summarizeWastage(days)[0].value).toBe(264);
+    expect(formatPackets(totals[0].pieces, totals[0].piecesPer)).toBe('1.5 packets');
   });
 
   it('is empty when nothing was wasted', () => {
@@ -146,8 +138,8 @@ describe('buildSupplierStatementPdf, wastage totals', () => {
     const pdf = await text(await buildSupplierStatementPdf(days, '2026-12-01', '2026-12-02', 'cumulative'));
     expect(pdf).toContain('Wastage in this period');
     expect(pdf).toContain('Veg Momos');
-    expect(pdf).toContain('0.83 pkt \\(20 pcs\\)');
-    expect(pdf).toContain('1.25 pkt \\(30 pcs\\)');
+    expect(pdf).toContain('0.83 packets');
+    expect(pdf).toContain('1.25 packets');
   });
 
   it('comes to the same amount payable as the per-day statement', async () => {
@@ -158,9 +150,18 @@ describe('buildSupplierStatementPdf, wastage totals', () => {
     expect(daily).toContain(payable);
   });
 
-  it('notes the difference when a paid day was paid at another wastage', async () => {
+  it('shows wastage money only in the summary, without pieces', async () => {
+    const pdf = await text(await buildSupplierStatementPdf(days, '2026-12-01', '2026-12-02', 'cumulative'));
+    expect(pdf).toContain('Less wastage');
+    expect(pdf).not.toContain('pcs');
+    expect(pdf).not.toContain('Total wastage');
+    expect(pdf).not.toMatch(/\(Value\)/);
+  });
+
+  it('deducts what a paid day was paid with, even if its count changed since', async () => {
     const paid = { ...days[0], payment: { paymentId: 1, paidOn: '2026-12-03', paid: { supplyCost: 3000, porter: 200, wastage: 50, payable: 2750 } } };
-    const pdf = await text(await buildSupplierStatementPdf([paid, days[1]], '2026-12-01', '2026-12-02', 'cumulative'));
-    expect(pdf).toContain('Adjustment: paid days');
+    const pdf = await text(await buildSupplierStatementPdf([paid], '2026-12-01', '2026-12-01', 'cumulative'));
+    expect(pdf).toContain('- Rs. 50)');
+    expect(pdf).toContain('Rs. 2,750');
   });
 });
