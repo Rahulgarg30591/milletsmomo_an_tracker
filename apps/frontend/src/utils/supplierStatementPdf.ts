@@ -28,7 +28,6 @@ export interface WastageTotal {
   name: string;
   pieces: number;
   piecesPer: number;
-  value: number;
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -38,10 +37,7 @@ function itemName(displayName: string): string {
   return displayName.replace(/\s*\(\d+\s*Pcs\)/i, '').trim();
 }
 
-/**
- * Wastage added up per item across the days, oldest item order kept. Value is
- * each day's pieces at that day's price, so a price change mid-period is right.
- */
+/** Wastage added up per item across the days, in the order items first appear. */
 export function summarizeWastage(days: SupplierDay[]): WastageTotal[] {
   const byItem = new Map<number, WastageTotal>();
   for (const day of days) {
@@ -51,24 +47,18 @@ export function summarizeWastage(days: SupplierDay[]): WastageTotal[] {
         name: itemName(l.displayName),
         pieces: 0,
         piecesPer: l.piecesPer > 0 ? l.piecesPer : 1,
-        value: 0,
       };
       t.pieces += l.wastagePieces;
-      t.value = round2(t.value + l.lineTotal);
       byItem.set(l.supplyItemId, t);
     }
   }
   return [...byItem.values()];
 }
 
-/**
- * Wasted quantity in packets, as the supplier counts it: 36 momo pieces is
- * "1.5 pkt (36 pcs)"; an item sold by the packet is just "2 pkt".
- */
+/** Wasted quantity in packets, as the supplier counts it: 36 momo pieces is "1.5 packets". */
 export function formatPackets(pieces: number, piecesPer: number): string {
   const packets = round2(pieces / (piecesPer > 0 ? piecesPer : 1));
-  const pkt = `${packets.toLocaleString('en-IN', { maximumFractionDigits: 2 })} pkt`;
-  return piecesPer > 1 ? `${pkt} (${pieces} pcs)` : pkt;
+  return `${packets.toLocaleString('en-IN', { maximumFractionDigits: 2 })} ${packets === 1 ? 'packet' : 'packets'}`;
 }
 
 /**
@@ -241,8 +231,8 @@ function cumulativeBody(doc: Doc, days: SupplierDay[], at: { margin: number; rig
 
   // Wastage for the whole period, per item.
   const items = summarizeWastage(days);
-  const wCols = { item: margin + 2, qty: 140, value: right - 2 };
-  const wasteHeader = () => band([['Wastage in this period', wCols.item, 'left'], ['Quantity', wCols.qty, 'right'], ['Value', wCols.value, 'right']]);
+  const wCols = { item: margin + 2, qty: right - 2 };
+  const wasteHeader = () => band([['Wastage in this period', wCols.item, 'left'], ['Quantity', wCols.qty, 'right']]);
   ensureRoom(40);
   wasteHeader();
   if (items.length === 0) {
@@ -255,28 +245,11 @@ function cumulativeBody(doc: Doc, days: SupplierDay[], at: { margin: number; rig
     ensureRoom(30, wasteHeader);
     doc.text(item.name, wCols.item, y);
     doc.text(formatPackets(item.pieces, item.piecesPer), wCols.qty, y, { align: 'right' });
-    doc.text(`- ${pdfMoney(item.value)}`, wCols.value, y, { align: 'right' });
     doc.setDrawColor(225);
     doc.line(margin, y + 2.5, right, y + 2.5);
     y += rowH;
   }
-  // A paid day keeps the wastage it was paid at; if its count changed since,
-  // the item lines no longer add up to it, so the difference is shown.
-  const adjustment = round2(totals.wastage - items.reduce((s, i) => s + i.value, 0));
-  if (Math.abs(adjustment) >= 0.01) {
-    ensureRoom(30, wasteHeader);
-    doc.text('Adjustment: paid days, at the wastage they were paid with', wCols.item, y);
-    doc.text(`${adjustment > 0 ? '- ' : '+ '}${pdfMoney(Math.abs(adjustment))}`, wCols.value, y, { align: 'right' });
-    y += rowH;
-  }
-  doc.setDrawColor(0);
-  doc.setLineWidth(0.4);
-  doc.line(margin, y - 4, right, y - 4);
-  doc.setFont('helvetica', 'bold');
-  doc.text('Total wastage', wCols.item, y + 1);
-  doc.text(totals.wastage ? `- ${pdfMoney(round2(totals.wastage))}` : '-', wCols.value, y + 1, { align: 'right' });
-  doc.setLineWidth(0.2);
-  y += 14;
+  y += 6;
 
   // Summary.
   ensureRoom(45);
@@ -301,7 +274,7 @@ function cumulativeBody(doc: Doc, days: SupplierDay[], at: { margin: number; rig
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(110);
-  doc.text('Wastage is counted in pieces and shown in packets; its value is pieces at the packet price per piece.', margin, y);
+  doc.text('Wastage is deducted at the packet price.', margin, y);
 }
 
 /**
